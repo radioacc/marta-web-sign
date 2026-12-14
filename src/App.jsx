@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import './App.css';
+import { CAR_MODELS, filterTrains } from './trainFilters.js';
 
 const STATION_LIST = [
     "AIRPORT", "ARTS CENTER", "ASHBY", "AVONDALE", "BANKHEAD", "BROOKHAVEN",
@@ -107,7 +108,8 @@ export default function App() {
         return initialCache;
     });
 
-    const [activeFilter, setActiveFilter] = useState("ALL");
+    const [selectedDestinations, setSelectedDestinations] = useState([]);
+    const [selectedCarModels, setSelectedCarModels] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState(false);
     const [showStationModal, setShowStationModal] = useState(false);
@@ -400,7 +402,8 @@ export default function App() {
     // --- 4. THE CLEAN SWAP ---
     const handleStationChange = (station) => {
         setCurrentStation(station);
-        setActiveFilter("ALL");
+        setSelectedDestinations([]);
+        setSelectedCarModels([]);
         setTrainView(null);
         setLocationOverridden(true);
         localStorage.setItem('marta_user_station', station);
@@ -411,8 +414,8 @@ export default function App() {
         setIsLoading(true);
     };
 
-    const visibleTrains = currentTrains.filter(t => activeFilter === "ALL" || t.destination === activeFilter);
-    const uniqueDestinations = Array.from(new Set(currentTrains.map(t => t.destination))).sort();
+    const uniqueDestinations = Array.from(new Set(currentTrains.map(t => t.destination).filter(Boolean))).sort();
+    const visibleTrains = filterTrains(currentTrains, selectedDestinations, selectedCarModels);
     const displayStation = currentStation === "OMNI"
         ? "SEC District"
         : titleCase(currentStation.replace(/ STATION/i, ''));
@@ -420,8 +423,14 @@ export default function App() {
     const trainHeaderEta = trainView ? formatTrainEta(trainView.etaToFocusSeconds) : null;
     const trainIdLabel = trainView?.trainId ? `Train ${trainView.trainId}` : "Train";
 
-    const northboundTrains = currentTrains.filter(t => t.direction === "N");
-    const southboundTrains = currentTrains.filter(t => t.direction === "S");
+    const northboundTrains = visibleTrains.filter(t => t.direction === "N");
+    const southboundTrains = visibleTrains.filter(t => t.direction === "S");
+
+    const toggleSelection = (value, selectedValues, setSelectedValues) => {
+        setSelectedValues(selectedValues.includes(value)
+            ? selectedValues.filter(selectedValue => selectedValue !== value)
+            : [...selectedValues, value]);
+    };
 
     const renderTrainRow = (t, i) => {
         let mainTime = t.waiting_time;
@@ -476,7 +485,13 @@ export default function App() {
                         </div>
                         <div className="controls">
                             {isLoading && <div className="spinner"></div>}
-                            <button className="nav-btn" onClick={() => setShowFilterModal(true)}>FILTER</button>
+                            <button
+                                className={`nav-btn${selectedDestinations.length > 0 || selectedCarModels.length > 0 ? ' nav-btn-active' : ''}`}
+                                onClick={() => setShowFilterModal(true)}
+                                aria-pressed={selectedDestinations.length > 0 || selectedCarModels.length > 0}
+                            >
+                                FILTER
+                            </button>
                             <button className="nav-btn" onClick={() => setShowStationModal(true)}>STATION</button>
                         </div>
                     </>
@@ -541,7 +556,7 @@ export default function App() {
                         emptyState("Fetching schedule...")
                     ) : error && currentTrains.length === 0 ? (
                         emptyState("Connection Error")
-                    ) : currentTrains.length === 0 && !isLoading ? (
+                    ) : visibleTrains.length === 0 ? (
                         emptyState("No trains found.")
                     ) : (
                         visibleTrains.map((t, i) => renderTrainRow(t, i))
@@ -593,14 +608,51 @@ export default function App() {
                 <div className="modal-overlay" onClick={(e) => { if (e.target.className.includes('modal-overlay')) setShowFilterModal(false); }}>
                     <div className="modal-content">
                         <div className="modal-header">
-                            <span className="modal-title">Filter Destination</span>
+                            <span className="modal-title">Filters</span>
                             <button className="close-btn" onClick={() => setShowFilterModal(false)}>&times;</button>
                         </div>
                         <div className="modal-list">
-                            <button className="list-item" onClick={() => { setActiveFilter("ALL"); setShowFilterModal(false); }}>Show All</button>
-                            {uniqueDestinations.map(dest => (
-                                <button key={dest} className="list-item" onClick={() => { setActiveFilter(dest); setShowFilterModal(false); }}>{dest}</button>
-                            ))}
+                            <div className="filter-group" role="group" aria-label="Destinations">
+                                <div className="filter-group-title">Destinations</div>
+                                <button
+                                    className="list-item filter-option"
+                                    aria-pressed={selectedDestinations.length === 0}
+                                    onClick={() => setSelectedDestinations([])}
+                                >
+                                    All
+                                </button>
+                                {uniqueDestinations.map(dest => (
+                                    <button
+                                        key={dest}
+                                        className="list-item filter-option"
+                                        aria-pressed={selectedDestinations.includes(dest)}
+                                        onClick={() => toggleSelection(dest, selectedDestinations, setSelectedDestinations)}
+                                    >
+                                        {dest}
+                                    </button>
+                                ))}
+                            </div>
+                            <hr className="filter-divider" />
+                            <div className="filter-group" role="group" aria-label="Rail car models">
+                                <div className="filter-group-title">Rail car model</div>
+                                <button
+                                    className="list-item filter-option"
+                                    aria-pressed={selectedCarModels.length === 0}
+                                    onClick={() => setSelectedCarModels([])}
+                                >
+                                    All
+                                </button>
+                                {CAR_MODELS.map(model => (
+                                    <button
+                                        key={model.name}
+                                        className="list-item filter-option"
+                                        aria-pressed={selectedCarModels.includes(model.name)}
+                                        onClick={() => toggleSelection(model.name, selectedCarModels, setSelectedCarModels)}
+                                    >
+                                        {model.name}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     </div>
                 </div>

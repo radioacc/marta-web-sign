@@ -575,6 +575,29 @@ button.train-row {
     padding: 10px;
 }
 
+.filter-group-title {
+    padding: 10px 20px 4px;
+    color: #777;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.filter-divider {
+    border: 0;
+    border-top: 1px solid #ccc;
+    margin: 10px 20px;
+}
+
+.dark-mode .filter-group-title {
+    color: #aaa;
+}
+
+.dark-mode .filter-divider {
+    border-top-color: #555;
+}
+
 .list-item {
     display: block;
     width: 100%;
@@ -587,6 +610,26 @@ button.train-row {
     font-size: 1.1rem;
     font-weight: 500;
     cursor: pointer;
+}
+
+.filter-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.filter-option[aria-pressed="true"] {
+    background: #f0f0f0;
+    font-weight: 700;
+}
+
+.filter-option[aria-pressed="true"]::after {
+    content: "\2713";
+    color: #ed1c24;
+}
+
+.dark-mode .filter-option[aria-pressed="true"] {
+    background-color: #333;
 }
 
     .list-item:hover {
