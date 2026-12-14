@@ -1,16 +1,16 @@
 export const CAR_MODELS = [
-    { name: "CQ310", minTrainNumber: 1000, maxTrainNumber: 1999 },
-    { name: "CQ311", minTrainNumber: 2000, maxTrainNumber: 2999 },
-    { name: "CQ312", minTrainNumber: 3000, maxTrainNumber: 3999 },
-    { name: "CQ400", minTrainNumber: 4000, maxTrainNumber: 4999 }
+    { name: "CQ310", trainNumberRanges: [[101, 200]] },
+    { name: "CQ311", trainNumberRanges: [[201, 320]] },
+    { name: "CQ312", trainNumberRanges: [[601, 664], [667, 702]] },
+    { name: "CQ400", trainNumberRanges: [[1000, 1999]] }
 ];
 
 export const getCarModel = (trainId) => {
     const trainNumber = Number.parseInt(String(trainId || "").match(/\d+/)?.[0], 10);
     if (Number.isNaN(trainNumber)) return null;
-    return CAR_MODELS.find(model => (
-        trainNumber >= model.minTrainNumber && trainNumber <= model.maxTrainNumber
-    ))?.name || null;
+    return CAR_MODELS.find(model => model.trainNumberRanges.some(([min, max]) => (
+        trainNumber >= min && trainNumber <= max
+    )))?.name || null;
 };
 
 export const filterTrains = (trains, destinations = [], carModels = []) => trains.filter(train => (

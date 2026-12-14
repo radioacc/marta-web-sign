@@ -116,6 +116,13 @@ header {
     gap: 4px;
 }
 
+.train-model-icon {
+    width: 64px;
+    height: 58px;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+
 .train-destination {
     font-size: clamp(1.6rem, 2.2vw, 2.2rem);
     line-height: 1;
@@ -834,7 +841,13 @@ button.nav-btn-active {
     .split-screen-active .minutes-box {
         min-width: 52px;
     }
+
+    .train-model-icon {
+        width: 48px;
+        height: 48px;
+    }
 }
+
     .back-btn {
         width: 30px;
         font-size: 1.4rem;

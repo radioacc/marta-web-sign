@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import './App.css';
-import { CAR_MODELS, filterTrains } from './trainFilters.js';
+import { CAR_MODELS, filterTrains, getCarModel } from './trainFilters.js';
 
 const STATION_LIST = [
     "AIRPORT", "ARTS CENTER", "ASHBY", "AVONDALE", "BANKHEAD", "BROOKHAVEN",
@@ -271,6 +271,7 @@ export default function App() {
                 destination: matched.destination || prev.destination,
                 line: matched.line || prev.line,
                 direction: matched.direction || prev.direction,
+                carModel: getCarModel(matched.train_id),
                 routeStations,
                 anchorIndex,
                 etaToFocusSeconds: freshEta
@@ -279,6 +280,7 @@ export default function App() {
                 nextState.destination === prev.destination &&
                 nextState.line === prev.line &&
                 nextState.direction === prev.direction &&
+                nextState.carModel === prev.carModel &&
                 nextState.anchorIndex === prev.anchorIndex &&
                 nextState.etaToFocusSeconds === prev.etaToFocusSeconds &&
                 nextState.routeStations === prev.routeStations
@@ -369,6 +371,7 @@ export default function App() {
         setTrainView({
             trainKey: getTrainKey(train, rowIndex),
             trainId: train.train_id || "",
+            carModel: getCarModel(train.train_id),
             destination: train.destination,
             line: train.line,
             direction: train.direction,
@@ -467,6 +470,13 @@ export default function App() {
                 {trainView ? (
                     <>
                         <button className="back-btn" onClick={closeTrainView} aria-label="Close Train view">←</button>
+                        {trainView.carModel && (
+                            <img
+                                className="train-model-icon"
+                                src={`/train-models/${trainView.carModel.toLowerCase()}.png`}
+                                alt={`${trainView.carModel} rail car`}
+                            />
+                        )}
                         <div className="train-header-main">
                             <div className="train-destination">{trainHeaderTitle}</div>
                             <div className="train-meta">
