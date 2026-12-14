@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import './App.css';
-import { CAR_MODELS, filterTrains, getCarModel, getTrainNumber } from './trainFilters.js';
+import {
+    CAR_MODELS,
+    filterTrains,
+    getCarModel,
+    getTrainNumber,
+    getWaitingTimeDisplay
+} from './trainFilters.js';
 
 const STATION_LIST = [
     "AIRPORT", "ARTS CENTER", "ASHBY", "AVONDALE", "BANKHEAD", "BROOKHAVEN",
@@ -150,11 +156,19 @@ export default function App() {
     const fetchTrains = useCallback(async () => {
         setIsLoading(true);
         try {
-            const response = await fetch(`/api/arrivals?station=${currentStation}`);
-            if (!response.ok) throw new Error("Network response was not ok");
+            const params = new URLSearchParams({ station: currentStation });
+            const response = await fetch(`/api/arrivals?${params}`);
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => null);
+                throw new Error(errorData?.error || `Arrivals request failed (${response.status})`);
+            }
             const data = await response.json();
 
-            if (Array.isArray(data) && data.length > 0) {
+            if (!Array.isArray(data)) {
+                throw new Error("Arrivals API returned an invalid response.");
+            }
+
+            if (data.length > 0) {
                 // Only update the specific station we are looking at
                 setTrainCache(prev => ({ ...prev, [currentStation]: data }));
                 localStorage.setItem(`marta_backup_${currentStation}`, JSON.stringify(data));
@@ -438,11 +452,7 @@ export default function App() {
     };
 
     const renderTrainRow = (t, i) => {
-        let mainTime = t.waiting_time;
-        let subLabel = "MIN";
-        if (mainTime === "Arriving") { mainTime = "ARR"; subLabel = ""; }
-        else if (mainTime === "Boarding") { mainTime = "BRD"; subLabel = ""; }
-        else { mainTime = mainTime.replace(' min', ''); }
+        const { mainTime, subLabel } = getWaitingTimeDisplay(t.waiting_time);
 
         return (
             <button

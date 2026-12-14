@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CAR_MODELS, filterTrains, getCarModel, getTrainNumber } from './trainFilters.js';
+import {
+    CAR_MODELS,
+    filterTrains,
+    getCarModel,
+    getTrainNumber,
+    getWaitingTimeDisplay
+} from './trainFilters.js';
 
 test('maps train number ranges and the CQ312 gap to their car models', () => {
     assert.deepEqual(CAR_MODELS.map(model => model.name), ['CQ310', 'CQ311', 'CQ312', 'CQ400']);
@@ -30,6 +36,13 @@ test('reads the train number from common MARTA API field names', () => {
     assert.equal(getTrainNumber({ TRAIN_ID: '', EVENT_NO: 101 }), 101);
     assert.equal(getCarModel({ car_number: '601' }), 'CQ312');
     assert.equal(getTrainNumber({}), '');
+});
+
+test('formats missing waiting times without crashing train-list rendering', () => {
+    assert.deepEqual(getWaitingTimeDisplay(undefined), { mainTime: '—', subLabel: '' });
+    assert.deepEqual(getWaitingTimeDisplay('Arriving'), { mainTime: 'ARR', subLabel: '' });
+    assert.deepEqual(getWaitingTimeDisplay('Boarding'), { mainTime: 'BRD', subLabel: '' });
+    assert.deepEqual(getWaitingTimeDisplay('4 min'), { mainTime: '4', subLabel: 'MIN' });
 });
 
 test('includes all trains when both filter groups are set to All', () => {

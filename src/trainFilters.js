@@ -37,6 +37,14 @@ export const getCarModel = (train) => {
     )))?.name || null;
 };
 
+export const getWaitingTimeDisplay = (waitingTime) => {
+    const value = String(waitingTime ?? '').trim();
+    if (value === 'Arriving') return { mainTime: 'ARR', subLabel: '' };
+    if (value === 'Boarding') return { mainTime: 'BRD', subLabel: '' };
+    if (!value) return { mainTime: '—', subLabel: '' };
+    return { mainTime: value.replace(/\s+min$/i, ''), subLabel: 'MIN' };
+};
+
 export const filterTrains = (trains, destinations = [], carModels = []) => trains.filter(train => (
     (destinations.length === 0 || destinations.includes(train.destination)) &&
     (carModels.length === 0 || carModels.includes(getCarModel(train)))

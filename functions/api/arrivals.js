@@ -1,5 +1,18 @@
 import { getTrainNumber } from '../../src/trainFilters.js';
 
+const normalizeFieldName = (field) => field.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+const getFieldValue = (record, ...fields) => {
+    if (!record || typeof record !== 'object') return undefined;
+    const fieldNames = new Set(fields.map(normalizeFieldName));
+
+    return Object.entries(record).find(([key, value]) => (
+        fieldNames.has(normalizeFieldName(key)) &&
+        value != null &&
+        String(value).trim() !== ''
+    ))?.[1];
+};
+
 export async function onRequest(context) {
     const { request, env } = context;
     const { searchParams } = new URL(request.url);
@@ -19,17 +32,29 @@ export async function onRequest(context) {
         return response; // RETURN INSTANTLY!
     }
 
-    const url = `https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals/developerservices/traindata?apiKey=${apiKey}`;
+    const url = new URL('https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals/developerservices/traindata');
+    url.searchParams.set('apiKey', apiKey);
 
     try {
         // 3. If no cache, suffer the wait and fetch from MARTA
         const martaResp = await fetch(url);
-        let data = await martaResp.json();
+        if (!martaResp.ok) {
+            throw new Error(`MARTA API returned HTTP ${martaResp.status}`);
+        }
 
-        if (data && data.Trains) data = data.Trains;
-        if (!Array.isArray(data)) data = [data];
+        const data = await martaResp.json();
+        const feedTrains = Array.isArray(data)
+            ? data
+            : getFieldValue(data, 'Trains');
+        const trains = Array.isArray(feedTrains)
+            ? feedTrains
+            : getFieldValue(data, 'Station', 'StationName')
+                ? [data]
+                : null;
 
-        const target = station.toUpperCase().replace(" STATION", "");
+        if (!trains) throw new Error('MARTA API returned an unexpected arrivals format');
+
+        const target = station.toUpperCase().replace(/\s+STATION$/, '').trim();
         const results = [];
 
         const cleanDest = (text) => {
@@ -40,24 +65,28 @@ export async function onRequest(context) {
             return d.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
         };
 
-        data.forEach(t => {
+        trains.forEach(t => {
             if (!t) return;
-            const tStation = (t.STATION || t.Station || "").toUpperCase();
+            const stationValue = getFieldValue(t, 'Station', 'StationName');
+            const tStation = String(stationValue || '').toUpperCase().replace(/\s+STATION$/, '').trim();
             if (tStation.includes(target)) {
                 results.push({
                     station: tStation,
-                    destination: cleanDest(t.DESTINATION || t.Destination),
-                    line: t.LINE || t.Line,
-                    direction: t.DIRECTION || t.Direction,
+                    destination: cleanDest(getFieldValue(t, 'Destination')),
+                    line: getFieldValue(t, 'Line'),
+                    direction: getFieldValue(t, 'Direction'),
                     train_id: getTrainNumber(t),
-                    waiting_time: t.WAITING_TIME || t.WaitingTime,
-                    waiting_seconds: t.WAITING_SECONDS || t.WaitingSeconds || "9999",
+                    waiting_time: getFieldValue(t, 'WaitingTime'),
+                    waiting_seconds: getFieldValue(t, 'WaitingSeconds') || "9999",
                     status: 'Realtime'
                 });
             }
         });
 
-        results.sort((a, b) => parseInt(a.waiting_seconds) - parseInt(b.waiting_seconds));
+        results.sort((a, b) => (
+            (Number.parseInt(a.waiting_seconds, 10) || 0) -
+            (Number.parseInt(b.waiting_seconds, 10) || 0)
+        ));
 
         // 4. Create the response and tell Cloudflare to cache it for 15 seconds
         response = new Response(JSON.stringify(results), {
@@ -72,7 +101,11 @@ export async function onRequest(context) {
         
         return response;
 
-    } catch {
-        return new Response(JSON.stringify([]), { headers: { "Content-Type": "application/json" } });
+    } catch (error) {
+        console.error('MARTA arrivals request failed', error);
+        return new Response(JSON.stringify({ error: 'Unable to retrieve train arrivals.' }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" }
+        });
     }
 }
