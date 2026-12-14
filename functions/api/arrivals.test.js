@@ -73,5 +73,39 @@ test('arrival API returns an error response instead of reporting upstream failur
     }));
 
     assert.equal(response.status, 502);
-    assert.deepEqual(await response.json(), { error: 'Unable to retrieve train arrivals.' });
+    assert.deepEqual(await response.json(), {
+        code: 'UPSTREAM_HTTP_ERROR',
+        error: 'MARTA arrivals service returned HTTP 503.'
+    });
+});
+
+test('arrival API identifies upstream connection errors', async (t) => {
+    const disconnected = await setupRequest(t, async () => {
+        throw new TypeError('fetch failed');
+    });
+    assert.equal(disconnected.status, 502);
+    assert.deepEqual(await disconnected.json(), {
+        code: 'UPSTREAM_CONNECTION_FAILED',
+        error: 'Could not connect to MARTA arrivals service.'
+    });
+});
+
+test('arrival API identifies invalid JSON', async (t) => {
+    const invalidJson = await setupRequest(t, async () => new globalThis.Response('not json'));
+    assert.equal(invalidJson.status, 502);
+    assert.deepEqual(await invalidJson.json(), {
+        code: 'UPSTREAM_INVALID_JSON',
+        error: 'MARTA arrivals service returned invalid JSON.'
+    });
+});
+
+test('arrival API identifies unrecognized feed formats', async (t) => {
+    const invalidFormat = await setupRequest(t, async () => new globalThis.Response(JSON.stringify({
+        unexpected: []
+    })));
+    assert.equal(invalidFormat.status, 502);
+    assert.deepEqual(await invalidFormat.json(), {
+        code: 'UPSTREAM_INVALID_FORMAT',
+        error: 'MARTA arrivals service returned an unrecognized response.'
+    });
 });

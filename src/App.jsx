@@ -118,7 +118,7 @@ export default function App() {
     const [selectedDestinations, setSelectedDestinations] = useState([]);
     const [selectedCarModels, setSelectedCarModels] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState('');
     const [showStationModal, setShowStationModal] = useState(false);
     const [showFilterModal, setShowFilterModal] = useState(false);
     const [toastMsg, setToastMsg] = useState("");
@@ -172,13 +172,13 @@ export default function App() {
                 // Only update the specific station we are looking at
                 setTrainCache(prev => ({ ...prev, [currentStation]: data }));
                 localStorage.setItem(`marta_backup_${currentStation}`, JSON.stringify(data));
-                setError(false);
+                setError('');
             } else {
                 console.warn("MARTA sent empty data. Ignoring glitch to prevent blank screen.");
             }
         } catch (err) {
             console.error("Fetch error or disconnect", err);
-            setError(true);
+            setError(err instanceof Error ? err.message : 'Unable to retrieve train arrivals.');
         } finally {
             setIsLoading(false);
         }
@@ -550,7 +550,7 @@ export default function App() {
                             {isLoading && northboundTrains.length === 0
                                 ? emptyState("Fetching schedule...")
                                 : error && northboundTrains.length === 0
-                                    ? emptyState("Connection Error")
+                                    ? emptyState(error)
                                     : northboundTrains.length === 0 && !isLoading
                                         ? emptyState("No trains found.")
                                         : northboundTrains.map((t, i) => renderTrainRow(t, i))
@@ -564,7 +564,7 @@ export default function App() {
                             {isLoading && southboundTrains.length === 0
                                 ? emptyState("Fetching schedule...")
                                 : error && southboundTrains.length === 0
-                                    ? emptyState("Connection Error")
+                                    ? emptyState(error)
                                     : southboundTrains.length === 0 && !isLoading
                                         ? emptyState("No trains found.")
                                         : southboundTrains.map((t, i) => renderTrainRow(t, i))
@@ -577,7 +577,7 @@ export default function App() {
                     {isLoading && currentTrains.length === 0 ? (
                         emptyState("Fetching schedule...")
                     ) : error && currentTrains.length === 0 ? (
-                        emptyState("Connection Error")
+                        emptyState(error)
                     ) : visibleTrains.length === 0 ? (
                         emptyState("No trains found.")
                     ) : (

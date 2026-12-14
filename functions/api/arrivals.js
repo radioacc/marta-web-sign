@@ -13,13 +13,24 @@ const getFieldValue = (record, ...fields) => {
     ))?.[1];
 };
 
+const errorResponse = (code, error, status = 502) => new Response(JSON.stringify({
+    code,
+    error
+}), {
+    status,
+    headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store"
+    }
+});
+
 export async function onRequest(context) {
     const { request, env } = context;
     const { searchParams } = new URL(request.url);
     const station = searchParams.get('station') || 'MIDTOWN';
     const apiKey = env.MARTA_API_KEY;
 
-    if (!apiKey) return new Response(JSON.stringify({ error: "API Key missing." }), { status: 500 });
+    if (!apiKey) return errorResponse('MARTA_API_KEY_MISSING', 'MARTA API key is not configured.', 500);
 
     // 1. Setup Cloudflare's Native Edge Cache
     const cacheUrl = new URL(request.url);
@@ -35,14 +46,22 @@ export async function onRequest(context) {
     const url = new URL('https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals/developerservices/traindata');
     url.searchParams.set('apiKey', apiKey);
 
+    let failureCode = 'UPSTREAM_CONNECTION_FAILED';
+    let failureMessage = 'Could not connect to MARTA arrivals service.';
     try {
         // 3. If no cache, suffer the wait and fetch from MARTA
         const martaResp = await fetch(url);
         if (!martaResp.ok) {
-            throw new Error(`MARTA API returned HTTP ${martaResp.status}`);
+            failureCode = 'UPSTREAM_HTTP_ERROR';
+            failureMessage = `MARTA arrivals service returned HTTP ${martaResp.status}.`;
+            throw new Error(failureMessage);
         }
 
+        failureCode = 'UPSTREAM_INVALID_JSON';
+        failureMessage = 'MARTA arrivals service returned invalid JSON.';
         const data = await martaResp.json();
+        failureCode = 'UPSTREAM_INVALID_FORMAT';
+        failureMessage = 'MARTA arrivals service returned an unrecognized response.';
         const feedTrains = Array.isArray(data)
             ? data
             : getFieldValue(data, 'Trains');
@@ -54,6 +73,8 @@ export async function onRequest(context) {
 
         if (!trains) throw new Error('MARTA API returned an unexpected arrivals format');
 
+        failureCode = 'ARRIVALS_PROCESSING_FAILED';
+        failureMessage = 'Could not process MARTA arrivals.';
         const target = station.toUpperCase().replace(/\s+STATION$/, '').trim();
         const results = [];
 
@@ -102,10 +123,7 @@ export async function onRequest(context) {
         return response;
 
     } catch (error) {
-        console.error('MARTA arrivals request failed', error);
-        return new Response(JSON.stringify({ error: 'Unable to retrieve train arrivals.' }), {
-            status: 502,
-            headers: { "Content-Type": "application/json" }
-        });
+        console.error('MARTA arrivals request failed', { code: failureCode, error });
+        return errorResponse(failureCode, failureMessage);
     }
 }
