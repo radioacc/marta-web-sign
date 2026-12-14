@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CAR_MODELS, filterTrains, getCarModel } from './trainFilters.js';
+import { CAR_MODELS, filterTrains, getCarModel, getTrainNumber } from './trainFilters.js';
 
 test('maps train number ranges and the CQ312 gap to their car models', () => {
     assert.deepEqual(CAR_MODELS.map(model => model.name), ['CQ310', 'CQ311', 'CQ312', 'CQ400']);
@@ -21,6 +21,15 @@ test('maps train number ranges and the CQ312 gap to their car models', () => {
     assert.equal(getCarModel('600'), null);
     assert.equal(getCarModel('703'), null);
     assert.equal(getCarModel('unknown'), null);
+});
+
+test('reads the train number from common MARTA API field names', () => {
+    assert.equal(getTrainNumber({ TRAIN_NUMBER: 201 }), 201);
+    assert.equal(getTrainNumber({ TrainNo: '664' }), '664');
+    assert.equal(getTrainNumber({ train_id: 1004 }), 1004);
+    assert.equal(getTrainNumber({ TRAIN_ID: '', EVENT_NO: 101 }), 101);
+    assert.equal(getCarModel({ car_number: '601' }), 'CQ312');
+    assert.equal(getTrainNumber({}), '');
 });
 
 test('includes all trains when both filter groups are set to All', () => {

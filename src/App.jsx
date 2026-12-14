@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import './App.css';
-import { CAR_MODELS, filterTrains, getCarModel } from './trainFilters.js';
+import { CAR_MODELS, filterTrains, getCarModel, getTrainNumber } from './trainFilters.js';
 
 const STATION_LIST = [
     "AIRPORT", "ARTS CENTER", "ASHBY", "AVONDALE", "BANKHEAD", "BROOKHAVEN",
@@ -75,8 +75,9 @@ const parseWaitingSeconds = (value) => {
 };
 
 const getTrainIdentityKey = (t) => {
-    if (!t?.train_id) return null;
-    return `${t.train_id}:${t.line || 'NA'}:${t.direction || 'NA'}`;
+    const trainNumber = getTrainNumber(t);
+    if (!trainNumber) return null;
+    return `${trainNumber}:${t.line || 'NA'}:${t.direction || 'NA'}`;
 };
 
 const getFocusedIndexForView = (viewState) => {
@@ -271,7 +272,7 @@ export default function App() {
                 destination: matched.destination || prev.destination,
                 line: matched.line || prev.line,
                 direction: matched.direction || prev.direction,
-                carModel: getCarModel(matched.train_id),
+                carModel: getCarModel(matched),
                 routeStations,
                 anchorIndex,
                 etaToFocusSeconds: freshEta
@@ -345,7 +346,8 @@ export default function App() {
     };
 
     const getTrainKey = (t, i = -1) => {
-        if (t.train_id) return `id:${t.train_id}:${t.line || 'NA'}:${t.direction || 'NA'}`;
+        const trainNumber = getTrainNumber(t);
+        if (trainNumber) return `id:${trainNumber}:${t.line || 'NA'}:${t.direction || 'NA'}`;
         return `${t.line || 'NA'}-${t.direction || 'NA'}-${t.destination || 'NA'}-${normalizeStation(t.station) || 'NA'}-${i}`;
     };
 
@@ -370,8 +372,8 @@ export default function App() {
 
         setTrainView({
             trainKey: getTrainKey(train, rowIndex),
-            trainId: train.train_id || "",
-            carModel: getCarModel(train.train_id),
+            trainId: getTrainNumber(train),
+            carModel: getCarModel(train),
             destination: train.destination,
             line: train.line,
             direction: train.direction,
@@ -473,7 +475,7 @@ export default function App() {
                         {trainView.carModel && (
                             <img
                                 className="train-model-icon"
-                                src={`/train-models/${trainView.carModel.toLowerCase()}.png`}
+                                src={`${import.meta.env.BASE_URL}train-models/${trainView.carModel.toLowerCase()}.png`}
                                 alt={`${trainView.carModel} rail car`}
                             />
                         )}

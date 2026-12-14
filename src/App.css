@@ -120,6 +120,9 @@ header {
     width: 64px;
     height: 58px;
     flex: 0 0 auto;
+    padding: 2px;
+    border-radius: 4px;
+    background: #fff;
     object-fit: contain;
 }
 

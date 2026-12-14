@@ -5,8 +5,32 @@ export const CAR_MODELS = [
     { name: "CQ400", trainNumberRanges: [[1000, 1999]] }
 ];
 
-export const getCarModel = (trainId) => {
-    const trainNumber = Number.parseInt(String(trainId || "").match(/\d+/)?.[0], 10);
+const TRAIN_NUMBER_FIELDS = new Set([
+    "TRAIN_NUMBER", "TRAIN_NUM", "TRAIN_NO", "TRAIN_ID", "TRAINID", "TRAINNUM", "TRAINNO",
+    "CAR_NUMBER", "CAR_NO", "CARNUMBER", "CARNO", "RUN", "TRAIN", "EVENT_NO", "EVENTNO"
+].map(field => field.replace(/[^A-Z0-9]/g, "")));
+
+export const getTrainNumber = (train) => {
+    if (train == null) return "";
+    if (typeof train !== "object") return train;
+
+    const entries = Object.entries(train).map(([key, value]) => [
+        key.toUpperCase().replace(/[^A-Z0-9]/g, ""),
+        value
+    ]);
+
+    for (const field of TRAIN_NUMBER_FIELDS) {
+        const entry = entries.find(([key, value]) => (
+            key === field && value != null && String(value).trim() !== ""
+        ));
+        if (entry) return entry[1];
+    }
+
+    return "";
+};
+
+export const getCarModel = (train) => {
+    const trainNumber = Number.parseInt(String(getTrainNumber(train)).match(/\d+/)?.[0], 10);
     if (Number.isNaN(trainNumber)) return null;
     return CAR_MODELS.find(model => model.trainNumberRanges.some(([min, max]) => (
         trainNumber >= min && trainNumber <= max
@@ -15,5 +39,5 @@ export const getCarModel = (trainId) => {
 
 export const filterTrains = (trains, destinations = [], carModels = []) => trains.filter(train => (
     (destinations.length === 0 || destinations.includes(train.destination)) &&
-    (carModels.length === 0 || carModels.includes(getCarModel(train.train_id)))
+    (carModels.length === 0 || carModels.includes(getCarModel(train)))
 ));

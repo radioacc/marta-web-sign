@@ -1,3 +1,5 @@
+import { getTrainNumber } from '../../src/trainFilters.js';
+
 export async function onRequest(context) {
     const { request, env } = context;
     const { searchParams } = new URL(request.url);
@@ -47,7 +49,7 @@ export async function onRequest(context) {
                     destination: cleanDest(t.DESTINATION || t.Destination),
                     line: t.LINE || t.Line,
                     direction: t.DIRECTION || t.Direction,
-                    train_id: t.TRAIN_ID || t.TrainID || t.TRAINID || t.RUN || t.Run || t.EVENT_NO || t.EventNo || "",
+                    train_id: getTrainNumber(t),
                     waiting_time: t.WAITING_TIME || t.WaitingTime,
                     waiting_seconds: t.WAITING_SECONDS || t.WaitingSeconds || "9999",
                     status: 'Realtime'
