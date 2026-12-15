@@ -24,6 +24,51 @@ const errorResponse = (code, error, status = 502) => new Response(JSON.stringify
     }
 });
 
+const decodeXmlText = (text) => text.replace(
+    /&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi,
+    (entity, value) => {
+        const namedEntities = {
+            amp: '&',
+            lt: '<',
+            gt: '>',
+            quot: '"',
+            apos: "'"
+        };
+        if (value[0] !== '#') return namedEntities[value.toLowerCase()];
+        const codePoint = value[1].toLowerCase() === 'x'
+            ? Number.parseInt(value.slice(2), 16)
+            : Number.parseInt(value.slice(1), 10);
+        return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+            ? String.fromCodePoint(codePoint)
+            : entity;
+    }
+);
+
+const parseMartaXml = (xml) => {
+    const records = [];
+    const recordPattern = /<(?:[\w.-]+:)?CXAPISchemaElement\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?CXAPISchemaElement\s*>/gi;
+
+    for (const [, body] of xml.matchAll(recordPattern)) {
+        const record = {};
+        const fieldPattern = /<(?:[\w.-]+:)?([A-Za-z_][\w.-]*)\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?([A-Za-z_][\w.-]*)\s*>/g;
+        for (const [, field, value, closingField] of body.matchAll(fieldPattern)) {
+            if (field === closingField) record[field] = decodeXmlText(value.trim());
+        }
+        records.push(record);
+    }
+
+    if (records.length > 0) return records;
+    if (/<(?:[\w.-]+:)?CXAPISchemaElementArray\b/i.test(xml)) return records;
+    throw new Error('MARTA API returned an unexpected arrivals format');
+};
+
+const parseMartaPayload = (payload) => {
+    const trimmedPayload = payload.trim();
+    return trimmedPayload.startsWith('<')
+        ? parseMartaXml(trimmedPayload)
+        : JSON.parse(trimmedPayload);
+};
+
 export async function onRequest(context) {
     const { request, env } = context;
     const { searchParams } = new URL(request.url);
@@ -43,7 +88,7 @@ export async function onRequest(context) {
         return response; // RETURN INSTANTLY!
     }
 
-    const url = new URL('https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals/developerservices/traindata');
+    const url = new URL('https://developerservices.itsmarta.com/mcsmrail/itsmarta/railrealtimearrivals/developerservices/traindata');
     url.searchParams.set('apiKey', apiKey);
 
     let failureCode = 'UPSTREAM_CONNECTION_FAILED';
@@ -57,9 +102,9 @@ export async function onRequest(context) {
             throw new Error(failureMessage);
         }
 
-        failureCode = 'UPSTREAM_INVALID_JSON';
-        failureMessage = 'MARTA arrivals service returned invalid JSON.';
-        const data = await martaResp.json();
+        failureCode = 'UPSTREAM_INVALID_RESPONSE';
+        failureMessage = 'MARTA arrivals service returned an invalid response.';
+        const data = parseMartaPayload(await martaResp.text());
         failureCode = 'UPSTREAM_INVALID_FORMAT';
         failureMessage = 'MARTA arrivals service returned an unrecognized response.';
         const feedTrains = Array.isArray(data)

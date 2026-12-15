@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import './App.css';
 import {
-    CAR_MODELS,
     filterTrains,
-    getCarModel,
     getTrainNumber,
     getWaitingTimeDisplay
 } from './trainFilters.js';
@@ -116,7 +114,6 @@ export default function App() {
     });
 
     const [selectedDestinations, setSelectedDestinations] = useState([]);
-    const [selectedCarModels, setSelectedCarModels] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [showStationModal, setShowStationModal] = useState(false);
@@ -286,7 +283,6 @@ export default function App() {
                 destination: matched.destination || prev.destination,
                 line: matched.line || prev.line,
                 direction: matched.direction || prev.direction,
-                carModel: getCarModel(matched),
                 routeStations,
                 anchorIndex,
                 etaToFocusSeconds: freshEta
@@ -295,7 +291,6 @@ export default function App() {
                 nextState.destination === prev.destination &&
                 nextState.line === prev.line &&
                 nextState.direction === prev.direction &&
-                nextState.carModel === prev.carModel &&
                 nextState.anchorIndex === prev.anchorIndex &&
                 nextState.etaToFocusSeconds === prev.etaToFocusSeconds &&
                 nextState.routeStations === prev.routeStations
@@ -387,7 +382,6 @@ export default function App() {
         setTrainView({
             trainKey: getTrainKey(train, rowIndex),
             trainId: getTrainNumber(train),
-            carModel: getCarModel(train),
             destination: train.destination,
             line: train.line,
             direction: train.direction,
@@ -422,7 +416,6 @@ export default function App() {
     const handleStationChange = (station) => {
         setCurrentStation(station);
         setSelectedDestinations([]);
-        setSelectedCarModels([]);
         setTrainView(null);
         setLocationOverridden(true);
         localStorage.setItem('marta_user_station', station);
@@ -434,7 +427,7 @@ export default function App() {
     };
 
     const uniqueDestinations = Array.from(new Set(currentTrains.map(t => t.destination).filter(Boolean))).sort();
-    const visibleTrains = filterTrains(currentTrains, selectedDestinations, selectedCarModels);
+    const visibleTrains = filterTrains(currentTrains, selectedDestinations);
     const displayStation = currentStation === "OMNI"
         ? "SEC District"
         : titleCase(currentStation.replace(/ STATION/i, ''));
@@ -482,13 +475,6 @@ export default function App() {
                 {trainView ? (
                     <>
                         <button className="back-btn" onClick={closeTrainView} aria-label="Close Train view">←</button>
-                        {trainView.carModel && (
-                            <img
-                                className="train-model-icon"
-                                src={`${import.meta.env.BASE_URL}train-models/${trainView.carModel.toLowerCase()}.png`}
-                                alt={`${trainView.carModel} rail car`}
-                            />
-                        )}
                         <div className="train-header-main">
                             <div className="train-destination">{trainHeaderTitle}</div>
                             <div className="train-meta">
@@ -508,9 +494,9 @@ export default function App() {
                         <div className="controls">
                             {isLoading && <div className="spinner"></div>}
                             <button
-                                className={`nav-btn${selectedDestinations.length > 0 || selectedCarModels.length > 0 ? ' nav-btn-active' : ''}`}
+                                className={`nav-btn${selectedDestinations.length > 0 ? ' nav-btn-active' : ''}`}
                                 onClick={() => setShowFilterModal(true)}
-                                aria-pressed={selectedDestinations.length > 0 || selectedCarModels.length > 0}
+                                aria-pressed={selectedDestinations.length > 0}
                             >
                                 FILTER
                             </button>
@@ -651,27 +637,6 @@ export default function App() {
                                         onClick={() => toggleSelection(dest, selectedDestinations, setSelectedDestinations)}
                                     >
                                         {dest}
-                                    </button>
-                                ))}
-                            </div>
-                            <hr className="filter-divider" />
-                            <div className="filter-group" role="group" aria-label="Rail car models">
-                                <div className="filter-group-title">Rail car model</div>
-                                <button
-                                    className="list-item filter-option"
-                                    aria-pressed={selectedCarModels.length === 0}
-                                    onClick={() => setSelectedCarModels([])}
-                                >
-                                    All
-                                </button>
-                                {CAR_MODELS.map(model => (
-                                    <button
-                                        key={model.name}
-                                        className="list-item filter-option"
-                                        aria-pressed={selectedCarModels.includes(model.name)}
-                                        onClick={() => toggleSelection(model.name, selectedCarModels, setSelectedCarModels)}
-                                    >
-                                        {model.name}
                                     </button>
                                 ))}
                             </div>

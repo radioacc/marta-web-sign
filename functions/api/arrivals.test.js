@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCarModel } from '../../src/trainFilters.js';
+import { getTrainNumber } from '../../src/trainFilters.js';
 import { onRequest } from './arrivals.js';
 
 const setupRequest = (t, fetchResponse) => {
@@ -28,24 +28,30 @@ const setupRequest = (t, fetchResponse) => {
 };
 
 test('arrival API normalizes train fields and matches station names case-insensitively', async (t) => {
-    const response = await setupRequest(t, async () => new globalThis.Response(JSON.stringify({
-        Trains: [{
-            STATION: 'DORAVILLE STATION',
-            DESTINATION: 'GOLD NORTHBOUND TO AIRPORT',
-            LINE: 'GOLD',
-            DIRECTION: 'N',
-            TrainNumber: 101,
-            WAITING_TIME: '4 min',
-            WAITING_SECONDS: '240'
-        }]
-    })));
+    const response = await setupRequest(t, async (url) => {
+        assert.equal(
+            url.toString(),
+            'https://developerservices.itsmarta.com/mcsmrail/itsmarta/railrealtimearrivals/developerservices/traindata?apiKey=test-key'
+        );
+        return new globalThis.Response(JSON.stringify({
+            Trains: [{
+                STATION: 'DORAVILLE STATION',
+                DESTINATION: 'GOLD NORTHBOUND TO AIRPORT',
+                LINE: 'GOLD',
+                DIRECTION: 'N',
+                TRAIN_ID: 304,
+                WAITING_TIME: '4 min',
+                WAITING_SECONDS: '240'
+            }]
+        }));
+    });
     const [train] = await response.json();
 
     assert.equal(response.status, 200);
     assert.equal(train.station, 'DORAVILLE');
     assert.equal(train.destination, 'Airport');
-    assert.equal(train.train_id, 101);
-    assert.equal(getCarModel(train), 'CQ310');
+    assert.equal(train.train_id, 304);
+    assert.equal(getTrainNumber(train), 304);
 });
 
 test('arrival API accepts lowercase feed wrapper and field names', async (t) => {
@@ -65,6 +71,29 @@ test('arrival API accepts lowercase feed wrapper and field names', async (t) => 
     assert.equal(response.status, 200);
     assert.equal(train.train_id, '101');
     assert.equal(train.waiting_time, '4 min');
+});
+
+test('arrival API parses MARTA XML records with namespaced fields', async (t) => {
+    const response = await setupRequest(t, async () => new globalThis.Response(`
+        <tns1:CXAPISchemaElementArray>
+          <tns13:CXAPISchemaElement>
+            <tns13:DESTINATION>Airport &amp; Downtown</tns13:DESTINATION>
+            <tns13:DIRECTION>S</tns13:DIRECTION>
+            <tns13:LINE>RED</tns13:LINE>
+            <tns13:STATION>DORAVILLE STATION</tns13:STATION>
+            <tns13:TRAIN_ID>404</tns13:TRAIN_ID>
+            <tns13:WAITING_SECONDS>12</tns13:WAITING_SECONDS>
+            <tns13:WAITING_TIME>Arriving</tns13:WAITING_TIME>
+          </tns13:CXAPISchemaElement>
+        </tns1:CXAPISchemaElementArray>
+    `, { headers: { 'Content-Type': 'application/xml' } }));
+    const [train] = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(train.station, 'DORAVILLE');
+    assert.equal(train.destination, 'Airport & Downtown');
+    assert.equal(train.train_id, '404');
+    assert.equal(train.waiting_time, 'Arriving');
 });
 
 test('arrival API returns an error response instead of reporting upstream failures as no trains', async (t) => {
@@ -90,12 +119,12 @@ test('arrival API identifies upstream connection errors', async (t) => {
     });
 });
 
-test('arrival API identifies invalid JSON', async (t) => {
+test('arrival API identifies an invalid upstream response', async (t) => {
     const invalidJson = await setupRequest(t, async () => new globalThis.Response('not json'));
     assert.equal(invalidJson.status, 502);
     assert.deepEqual(await invalidJson.json(), {
-        code: 'UPSTREAM_INVALID_JSON',
-        error: 'MARTA arrivals service returned invalid JSON.'
+        code: 'UPSTREAM_INVALID_RESPONSE',
+        error: 'MARTA arrivals service returned an invalid response.'
     });
 });
 

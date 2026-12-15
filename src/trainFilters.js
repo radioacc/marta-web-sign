@@ -1,13 +1,6 @@
-export const CAR_MODELS = [
-    { name: "CQ310", trainNumberRanges: [[101, 200]] },
-    { name: "CQ311", trainNumberRanges: [[201, 320]] },
-    { name: "CQ312", trainNumberRanges: [[601, 664], [667, 702]] },
-    { name: "CQ400", trainNumberRanges: [[1000, 1999]] }
-];
-
 const TRAIN_NUMBER_FIELDS = new Set([
     "TRAIN_NUMBER", "TRAIN_NUM", "TRAIN_NO", "TRAIN_ID", "TRAINID", "TRAINNUM", "TRAINNO",
-    "CAR_NUMBER", "CAR_NO", "CARNUMBER", "CARNO", "RUN", "TRAIN", "EVENT_NO", "EVENTNO"
+    "RUN", "TRAIN", "EVENT_NO", "EVENTNO"
 ].map(field => field.replace(/[^A-Z0-9]/g, "")));
 
 export const getTrainNumber = (train) => {
@@ -29,14 +22,6 @@ export const getTrainNumber = (train) => {
     return "";
 };
 
-export const getCarModel = (train) => {
-    const trainNumber = Number.parseInt(String(getTrainNumber(train)).match(/\d+/)?.[0], 10);
-    if (Number.isNaN(trainNumber)) return null;
-    return CAR_MODELS.find(model => model.trainNumberRanges.some(([min, max]) => (
-        trainNumber >= min && trainNumber <= max
-    )))?.name || null;
-};
-
 export const getWaitingTimeDisplay = (waitingTime) => {
     const value = String(waitingTime ?? '').trim();
     if (value === 'Arriving') return { mainTime: 'ARR', subLabel: '' };
@@ -45,7 +30,6 @@ export const getWaitingTimeDisplay = (waitingTime) => {
     return { mainTime: value.replace(/\s+min$/i, ''), subLabel: 'MIN' };
 };
 
-export const filterTrains = (trains, destinations = [], carModels = []) => trains.filter(train => (
-    (destinations.length === 0 || destinations.includes(train.destination)) &&
-    (carModels.length === 0 || carModels.includes(getCarModel(train)))
+export const filterTrains = (trains, destinations = []) => trains.filter(train => (
+    destinations.length === 0 || destinations.includes(train.destination)
 ));

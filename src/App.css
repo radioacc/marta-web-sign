@@ -116,16 +116,6 @@ header {
     gap: 4px;
 }
 
-.train-model-icon {
-    width: 64px;
-    height: 58px;
-    flex: 0 0 auto;
-    padding: 2px;
-    border-radius: 4px;
-    background: #fff;
-    object-fit: contain;
-}
-
 .train-destination {
     font-size: clamp(1.6rem, 2.2vw, 2.2rem);
     line-height: 1;
@@ -594,18 +584,8 @@ button.train-row {
     text-transform: uppercase;
 }
 
-.filter-divider {
-    border: 0;
-    border-top: 1px solid #ccc;
-    margin: 10px 20px;
-}
-
 .dark-mode .filter-group-title {
     color: #aaa;
-}
-
-.dark-mode .filter-divider {
-    border-top-color: #555;
 }
 
 .list-item {
@@ -845,10 +825,6 @@ button.nav-btn-active {
         min-width: 52px;
     }
 
-    .train-model-icon {
-        width: 48px;
-        height: 48px;
-    }
 }
 
     .back-btn {
